@@ -1,6 +1,6 @@
 // If the report page is hosted separately from the Worker, set the Worker URL here.
 // Example: const API_BASE = "https://workclock.example.workers.dev";
-const API_BASE = window.WORKCLOCK_API_BASE || "";
+const API_BASE = "https://clock-api.aguilar996.workers.dev";
 const TIME_ZONE = "America/Toronto";
 let selectedWeekStart = startOfTorontoWeek(new Date());
 let currentReport = null;
