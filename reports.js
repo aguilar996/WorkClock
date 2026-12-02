@@ -1,69 +1,71 @@
-// If the report page is hosted separately from the Worker, set the Worker URL here.
-// Example: const API_BASE = "https://workclock.example.workers.dev";
 const API_BASE = "https://clock-api.aguilar996.workers.dev";
 const TIME_ZONE = "America/Toronto";
-let selectedWeekStart = startOfTorontoWeek(new Date());
-let currentReport = null;
+const state = { period: "week", cursor: null, report: null };
+const $ = id => document.getElementById(id);
+const el = { tabs:[...document.querySelectorAll("[data-period]")], previous:$("previousPeriod"), next:$("nextPeriod"), title:$("periodTitle"), range:$("periodRange"), earned:$("totalEarned"), time:$("totalTime"), count:$("shiftCount"), list:$("shiftList"), status:$("status"), csv:$("downloadCsv") };
 
-const elements = {
-  previous: document.querySelector("#previousWeek"), next: document.querySelector("#nextWeek"),
-  title: document.querySelector("#weekTitle"), range: document.querySelector("#weekRange"),
-  earned: document.querySelector("#totalEarned"), time: document.querySelector("#totalTime"),
-  count: document.querySelector("#shiftCount"), list: document.querySelector("#shiftList"),
-  status: document.querySelector("#status"), csv: document.querySelector("#downloadCsv")
-};
-
-function dateKeyInToronto(date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {timeZone: TIME_ZONE, year:"numeric", month:"2-digit", day:"2-digit"}).formatToParts(date);
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
+function torontoDateKey(date=new Date()) {
+  const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:TIME_ZONE,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date).map(x=>[x.type,x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
 }
-function startOfTorontoWeek(date) {
-  const key = dateKeyInToronto(date);
-  const noonUtc = new Date(`${key}T12:00:00Z`);
-  const weekday = new Intl.DateTimeFormat("en-US", {timeZone: TIME_ZONE, weekday:"short"}).format(date);
-  const dayIndex = {Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[weekday];
-  noonUtc.setUTCDate(noonUtc.getUTCDate() - ((dayIndex + 6) % 7));
-  return noonUtc;
+function utcDate(key){ return new Date(`${key}T12:00:00Z`); }
+function key(date){ return date.toISOString().slice(0,10); }
+function addDays(date,n){ const d=new Date(date); d.setUTCDate(d.getUTCDate()+n); return d; }
+function startFor(period,date=new Date()){
+  const d=utcDate(torontoDateKey(date));
+  if(period==="week"){ const offset=(d.getUTCDay()+6)%7; return addDays(d,-offset); }
+  if(period==="month") return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1,12));
+  return new Date(Date.UTC(d.getUTCFullYear(),0,1,12));
 }
-function addDays(date, days) { const result = new Date(date); result.setUTCDate(result.getUTCDate()+days); return result; }
-function formatDate(date) { return date.toLocaleDateString("en-CA", {timeZone:"UTC", month:"short", day:"numeric", year:"numeric"}); }
-function money(cents) { return new Intl.NumberFormat("en-CA", {style:"currency", currency:"CAD"}).format((Number(cents)||0)/100); }
-function duration(minutes) { const value=Math.max(0,Number(minutes)||0); return `${Math.floor(value/60)}h ${String(value%60).padStart(2,"0")}m`; }
-function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c])); }
-function csvCell(value) { const text=String(value??""); return /[",\r\n]/.test(text) ? `"${text.replace(/"/g,'""')}"` : text; }
-function setLoading(loading) { elements.previous.disabled=loading; elements.next.disabled=loading; elements.csv.disabled=loading || !currentReport; }
-
-async function loadWeek() {
-  setLoading(true); elements.status.className="status"; elements.status.textContent="Loading week…";
-  const start = dateKeyInToronto(selectedWeekStart);
-  try {
-    const response = await fetch(`${API_BASE}/api/report?period=week&start=${encodeURIComponent(start)}`);
-    const data = await response.json();
-    if (!response.ok || !data.ok) throw new Error(data.error || "Unable to load report");
-    currentReport=data; render(data); elements.status.textContent="";
-  } catch(error) {
-    currentReport=null; elements.status.className="status error"; elements.status.textContent=error.message;
-    elements.list.innerHTML='<div class="empty">The report could not be loaded.</div>';
-  } finally { setLoading(false); }
+function move(date,period,amount){
+  const d=new Date(date);
+  if(period==="week") return addDays(d,7*amount);
+  if(period==="month") return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+amount,1,12));
+  return new Date(Date.UTC(d.getUTCFullYear()+amount,0,1,12));
 }
-function render(report) {
-  const endInclusive=addDays(selectedWeekStart,6);
-  const todayStart=startOfTorontoWeek(new Date());
-  elements.title.textContent=dateKeyInToronto(selectedWeekStart)===dateKeyInToronto(todayStart)?"This week":"Selected week";
-  elements.range.textContent=`${formatDate(selectedWeekStart)} – ${formatDate(endInclusive)}`;
-  elements.earned.textContent=money(report.earningsCents); elements.time.textContent=duration(report.totalMinutes); elements.count.textContent=String(report.shiftCount);
-  elements.next.disabled = selectedWeekStart >= todayStart;
-  elements.list.innerHTML = report.breakdown.length ? report.breakdown.map(shift => `<article class="shift"><div><strong>${escapeHtml(shift.label)}</strong><p>${escapeHtml(shift.subLabel)}</p></div><div class="shift-amount">${money(shift.earningsCents)}<p>${duration(shift.minutes)}</p></div></article>`).join("") : '<div class="empty">No completed shifts in this week.</div>';
+function endExclusive(start,period){ return period==="week"?addDays(start,7):move(start,period,1); }
+function fmt(date,opts={month:"short",day:"numeric",year:"numeric"}){ return date.toLocaleDateString("en-CA",{timeZone:"UTC",...opts}); }
+function label(start,period){
+  if(period==="week") return `${fmt(start)} – ${fmt(addDays(start,6))}`;
+  if(period==="month") return fmt(start,{month:"long",year:"numeric"});
+  return String(start.getUTCFullYear());
 }
-function downloadCsv() {
-  if (!currentReport) return;
-  const rows=[["Date","Clock in / out and rate","Minutes","Hours","Earnings (CAD)"], ...currentReport.breakdown.map(s=>[s.label,s.subLabel,s.minutes,(s.minutes/60).toFixed(2),(s.earningsCents/100).toFixed(2)]),[],["Week total","",currentReport.totalMinutes,(currentReport.totalMinutes/60).toFixed(2),(currentReport.earningsCents/100).toFixed(2)]];
-  const csv="\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n");
-  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-  const link=document.createElement("a"); link.href=url; link.download=`workclock-${currentReport.periodStart || dateKeyInToronto(selectedWeekStart)}.csv`; document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+function money(cents){ return new Intl.NumberFormat("en-CA",{style:"currency",currency:"CAD"}).format((Number(cents)||0)/100); }
+function duration(minutes){ const n=Math.max(0,Number(minutes)||0); return `${Math.floor(n/60)}h ${String(n%60).padStart(2,"0")}m`; }
+function esc(v){ return String(v).replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c])); }
+function csvCell(v){ const s=String(v??""); return /[",\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; }
+function setLoading(v){ el.previous.disabled=v; el.next.disabled=v||state.cursor>=startFor(state.period); el.csv.disabled=v||!state.report; el.tabs.forEach(b=>b.disabled=v); }
+function updateHeader(){
+  const current=key(state.cursor)===key(startFor(state.period));
+  const names={week:"week",month:"month",year:"year"};
+  el.title.textContent=current?`This ${names[state.period]}`:`Selected ${names[state.period]}`;
+  el.range.textContent=label(state.cursor,state.period);
+  el.next.disabled=current;
+  el.csv.textContent=`Download selected ${names[state.period]} (CSV)`;
 }
-elements.previous.addEventListener("click",()=>{selectedWeekStart=addDays(selectedWeekStart,-7);loadWeek();});
-elements.next.addEventListener("click",()=>{const candidate=addDays(selectedWeekStart,7);const current=startOfTorontoWeek(new Date());selectedWeekStart=candidate>current?current:candidate;loadWeek();});
-elements.csv.addEventListener("click",downloadCsv);
-loadWeek();
+async function load(){
+  updateHeader(); setLoading(true); el.status.className="status"; el.status.textContent="Loading report…";
+  try{
+    const url=new URL("/api/report",API_BASE); url.searchParams.set("period",state.period); url.searchParams.set("start",key(state.cursor));
+    const r=await fetch(url.toString()); const text=await r.text(); let data;
+    try{data=JSON.parse(text);}catch{throw new Error(`The API returned an invalid response (${r.status}).`);}
+    if(!r.ok||!data.ok) throw new Error(data.error||`Unable to load report (${r.status}).`);
+    state.report=data; render(data); el.status.textContent="";
+  }catch(e){ state.report=null; el.status.className="status error"; el.status.textContent=e.message; el.list.innerHTML='<div class="empty">The report could not be loaded.</div>'; }
+  finally{setLoading(false); updateHeader();}
+}
+function render(r){
+  el.earned.textContent=money(r.earningsCents); el.time.textContent=duration(r.totalMinutes); el.count.textContent=String(r.shiftCount);
+  el.list.innerHTML=r.breakdown.length?r.breakdown.map(s=>`<article class="shift"><div><strong>${esc(s.label)}</strong><p>${esc(s.subLabel)}</p></div><div class="shift-amount">${money(s.earningsCents)}<p>${duration(s.minutes)}</p></div></article>`).join(""):'<div class="empty">No completed shifts in this period.</div>';
+}
+function download(){
+  const r=state.report;if(!r)return;
+  const rows=[["Period",label(state.cursor,state.period)],["Date","Clock in / out and rate","Minutes","Hours","Earnings (CAD)"],...r.breakdown.map(s=>[s.label,s.subLabel,s.minutes,(s.minutes/60).toFixed(2),(s.earningsCents/100).toFixed(2)]),[],["Period total","",r.totalMinutes,(r.totalMinutes/60).toFixed(2),(r.earningsCents/100).toFixed(2)]];
+  const blob=new Blob(["\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const href=URL.createObjectURL(blob),a=document.createElement("a");a.href=href;a.download=`workclock-${state.period}-${key(state.cursor)}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),0);
+}
+el.tabs.forEach(b=>b.addEventListener("click",()=>{state.period=b.dataset.period;state.cursor=startFor(state.period);el.tabs.forEach(x=>x.setAttribute("aria-selected",String(x===b)));load();}));
+el.previous.addEventListener("click",()=>{state.cursor=move(state.cursor,state.period,-1);load();});
+el.next.addEventListener("click",()=>{const n=move(state.cursor,state.period,1),max=startFor(state.period);state.cursor=n>max?max:n;load();});
+el.csv.addEventListener("click",download);
+state.cursor=startFor(state.period);load();
