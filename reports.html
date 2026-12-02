@@ -9,16 +9,22 @@
     :root{color-scheme:light dark;--bg:#f4f7fb;--card:#fff;--text:#172033;--muted:#667085;--border:#dfe5ee;--accent:#2563eb;--accent2:#dbeafe;--danger:#b42318}
     @media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#111b2e;--text:#e8eef8;--muted:#9aa8bd;--border:#293650;--accent:#60a5fa;--accent2:#172f50;--danger:#fda29b}}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}.page{max-width:980px;margin:auto;padding:20px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.topbar h1{margin:0;font-size:clamp(1.5rem,4vw,2.1rem)}a{color:var(--accent)}button{font:inherit}.btn{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:650}.btn:hover{border-color:var(--accent)}.btn:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}.btn-primary{background:var(--accent);border-color:var(--accent);color:white}.btn:disabled{opacity:.45;cursor:not-allowed}.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 6px 24px rgba(15,23,42,.06)}.week-nav{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}.arrow{font-size:1.4rem;min-width:48px}.period{text-align:center}.period h2{margin:0;font-size:1.1rem}.period p{margin:4px 0 0;color:var(--muted);font-size:.92rem}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.metric{background:var(--bg);border-radius:12px;padding:15px}.metric span{display:block;color:var(--muted);font-size:.82rem}.metric strong{display:block;font-size:1.35rem;margin-top:3px}.actions{display:flex;justify-content:flex-end;margin-bottom:14px}.list{display:grid;gap:10px}.shift{display:grid;grid-template-columns:1fr auto;gap:12px;border-top:1px solid var(--border);padding:14px 2px 4px}.shift:first-child{border-top:0}.shift p{margin:3px 0 0;color:var(--muted);font-size:.9rem}.shift-amount{text-align:right;font-weight:750}.empty{text-align:center;color:var(--muted);padding:30px 8px}.status{min-height:24px;color:var(--muted);margin:10px 0}.status.error{color:var(--danger)}@media(max-width:600px){.summary{grid-template-columns:1fr}.page{padding:14px}.card{padding:14px}.week-nav{gap:7px}.btn{padding:9px 11px}}
+  .period-tabs{display:flex;justify-content:center;gap:8px;margin-bottom:16px}.period-tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:white}
   </style>
 </head>
 <body>
   <main class="page">
     <header class="topbar"><h1>Reports</h1><a href="index.html">Back to clock</a></header>
     <section class="card" aria-labelledby="weekTitle">
+      <div class="period-tabs" role="tablist" aria-label="Report period">
+        <button class="btn period-tab active" type="button" data-period="week" role="tab" aria-selected="true">Week</button>
+        <button class="btn period-tab" type="button" data-period="month" role="tab" aria-selected="false">Month</button>
+        <button class="btn period-tab" type="button" data-period="year" role="tab" aria-selected="false">Year</button>
+      </div>
       <div class="week-nav">
-        <button id="previousWeek" class="btn arrow" type="button" aria-label="Previous week">&lt;</button>
-        <div class="period"><h2 id="weekTitle">This week</h2><p id="weekRange"></p></div>
-        <button id="nextWeek" class="btn arrow" type="button" aria-label="Next week">&gt;</button>
+        <button id="previousPeriod" class="btn arrow" type="button" aria-label="Previous week">&lt;</button>
+        <div class="period"><h2 id="periodTitle">This week</h2><p id="periodRange"></p></div>
+        <button id="nextPeriod" class="btn arrow" type="button" aria-label="Next week">&gt;</button>
       </div>
       <div class="summary">
         <div class="metric"><span>Total earned</span><strong id="totalEarned">$0.00</strong></div>
