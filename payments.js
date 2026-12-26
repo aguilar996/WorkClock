@@ -27,7 +27,7 @@
     $('weekLabel').textContent = `${dateLabel(cursor)} – ${dateLabel(addDays(cursor,6))}`;
     $('nextWeek').disabled = cursor >= monday;
     $('totalEarned').textContent = money(earningsCents);
-    const amounts = allocations();
+    function updateSliders() {   const amounts = allocations();   const rows = document.querySelectorAll("#paymentRows .row");    rows.forEach((row, i) => {     row.querySelector("strong").textContent =       `${names[i]} · ${splits[i]}%`;      row.querySelector(".amount").textContent =       money(amounts[i]);      row.querySelector('input[type="range"]').value =       String(splits[i]);   }); }
     const container = $('paymentRows');
     container.replaceChildren();
     names.forEach((name,i) => {
