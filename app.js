@@ -233,7 +233,12 @@ function renderCustomClockControls() {
 
 function render() {
   const active = data.activeShift;
+const adminMenu = $("#adminMenu");
 
+if (adminMenu) {
+  adminMenu.hidden = !isAdmin();
+  adminMenu.classList.toggle("hidden", !isAdmin());
+}
   $("#status").textContent =
     active ? "CLOCKED IN" : "CLOCKED OUT";
 
