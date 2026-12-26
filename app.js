@@ -775,7 +775,48 @@ if (saveActiveClockButton) {
     }
   );
 }
+// ========================================
+// AUTOMATIC SESSION VALIDATION
+// ========================================
+async function validateAdminSession() {
+  const token = getToken();
 
+  if (!token) {
+    renderAdminMenu();
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      API + "/api/auth/check",
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    );
+
+    if (response.status === 401) {
+      sessionStorage.removeItem("clockAdminToken");
+      render();
+    }
+  } catch (error) {
+    console.warn("Session validation unavailable:", error);
+  }
+}
+
+function renderAdminMenu() {
+  const menu = $("#adminMenu");
+
+  if (menu) {
+    menu.hidden = !isAdmin();
+    menu.classList.toggle("hidden", !isAdmin());
+  }
+}
+
+validateAdminSession();
+
+setInterval(validateAdminSession, 60000);
 // ========================================
 // START APP
 // ========================================
