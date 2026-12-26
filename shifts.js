@@ -18,8 +18,12 @@ function getToken() {
   );
 }
 
-if (!getToken()) {   window.location.replace("index.html"); }
+function isAdmin() {
   return Boolean(getToken());
+}
+
+if (!isAdmin()) {
+  window.location.replace("index.html");
 }
 
 
