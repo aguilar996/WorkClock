@@ -1,4 +1,4 @@
-const API_BASE = "https://clock-api.aguilar996.workers.dev";
+const API_BASE = "https://clock-api.aguilar996.workers.dev";  const adminToken = sessionStorage.getItem("clockAdminToken");  if (!adminToken) {   window.location.replace("index.html"); }
 const TIME_ZONE = "America/Toronto";
 const state = { period: "week", cursor: null, report: null };
 const $ = id => document.getElementById(id);
@@ -47,7 +47,7 @@ async function load(){
   updateHeader(); setLoading(true); el.status.className="status"; el.status.textContent="Loading report…";
   try{
     const url=new URL("/api/report",API_BASE); url.searchParams.set("period",state.period); url.searchParams.set("start",key(state.cursor));
-    const r=await fetch(url.toString()); const text=await r.text(); let data;
+    const r = await fetch(url.toString(), {   headers: {     Authorization: `Bearer ${adminToken}`   } });  if (r.status === 401) {   sessionStorage.removeItem("clockAdminToken");   window.location.replace("index.html");   return; } const text=await r.text(); let data;
     try{data=JSON.parse(text);}catch{throw new Error(`The API returned an invalid response (${r.status}).`);}
     if(!r.ok||!data.ok) throw new Error(data.error||`Unable to load report (${r.status}).`);
     state.report=data; render(data); el.status.textContent="";
