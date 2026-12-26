@@ -23,11 +23,20 @@
     const mom = Math.round(earningsCents * splits[1] / 100);
     return [dad, mom, earningsCents - dad - mom];
   }
+  function updateSliders() {
+    const amounts = allocations();
+    const rows = document.querySelectorAll('#paymentRows .row');
+    rows.forEach((row, i) => {
+      row.querySelector('strong').textContent = `${names[i]} · ${splits[i]}%`;
+      row.querySelector('.amount').textContent = money(amounts[i]);
+      row.querySelector('input[type="range"]').value = String(splits[i]);
+    });
+  }
   function render() {
     $('weekLabel').textContent = `${dateLabel(cursor)} – ${dateLabel(addDays(cursor,6))}`;
     $('nextWeek').disabled = cursor >= monday;
     $('totalEarned').textContent = money(earningsCents);
-    function updateSliders() {   const amounts = allocations();   const rows = document.querySelectorAll("#paymentRows .row");    rows.forEach((row, i) => {     row.querySelector("strong").textContent =       `${names[i]} · ${splits[i]}%`;      row.querySelector(".amount").textContent =       money(amounts[i]);      row.querySelector('input[type="range"]').value =       String(splits[i]);   }); }
+    const amounts = allocations();
     const container = $('paymentRows');
     container.replaceChildren();
     names.forEach((name,i) => {
@@ -44,7 +53,7 @@
         const old=splits[others[0]]+splits[others[1]];
         const first=old ? Math.round(remaining*splits[others[0]]/old) : Math.round(remaining/2);
         splits[i]=value; splits[others[0]]=first; splits[others[1]]=remaining-first;
-        render();
+        updateSliders();
       });
       row.append(head,slider); container.append(row);
     });
