@@ -18,7 +18,7 @@ function getToken() {
   );
 }
 
-function isAdmin() {
+if (!getToken()) {   window.location.replace("index.html"); }
   return Boolean(getToken());
 }
 
